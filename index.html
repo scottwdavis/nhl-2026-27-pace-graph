@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const saved = localStorage.getItem("color-scheme");
+      if (saved === "light" || saved === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = saved;
+      }
+    } catch (_) {}
+  </script>
+  <title>NHL 2026–27 · Pace Graph &amp; Player Races</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="title-group">
+        <div class="title-row">
+          <span class="badge-live" id="season-badge">2026–27</span>
+          <h1 id="page-title">Points Above Point-Per-Game Pace</h1>
+        </div>
+        <p class="subtitle" id="subtitle">
+          Cumulative <code>PTS − GP</code> across all 32 NHL teams · Loading data…
+        </p>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="stat-pill" id="leader-pill" title="Current leader">
+          <span class="stat-label" id="leader-label">Leader</span>
+          <span class="stat-value" id="leader-value">—</span>
+        </div>
+        <button
+          type="button"
+          class="icon-btn"
+          id="theme-toggle"
+          aria-label="Toggle color theme"
+          title="Toggle light/dark theme"
+        >
+          <span class="icon-sun" aria-hidden="true">☀</span>
+          <span class="icon-moon" aria-hidden="true">☾</span>
+          <span class="sr-only">Switch theme</span>
+        </button>
+      </div>
+    </header>
+
+    <nav class="main-tabs" role="tablist" aria-label="View switch">
+      <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="teams">
+        Teams · PPG Pace
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="players">
+        Players · Stat Races
+      </button>
+    </nav>
+
+    <section class="controls-panel" aria-label="Filters and animation controls">
+      <!-- Team Filters -->
+      <div class="filters-row" id="team-filters-row">
+        <div class="filter-group" role="group" aria-label="Filter by conference">
+          <span class="filter-label">Conference</span>
+          <div class="chip-set" id="conf-filters">
+            <button type="button" class="chip active" data-conf="ALL">All (32)</button>
+            <button type="button" class="chip" data-conf="Eastern">Eastern</button>
+            <button type="button" class="chip" data-conf="Western">Western</button>
+          </div>
+        </div>
+
+        <div class="filter-group" role="group" aria-label="Filter by division">
+          <span class="filter-label">Division</span>
+          <div class="chip-set" id="div-filters">
+            <button type="button" class="chip" data-div="Atlantic">Atlantic</button>
+            <button type="button" class="chip" data-div="Metropolitan">Metro</button>
+            <button type="button" class="chip" data-div="Central">Central</button>
+            <button type="button" class="chip" data-div="Pacific">Pacific</button>
+          </div>
+        </div>
+
+        <div class="filter-options">
+          <input
+            type="search"
+            id="team-search"
+            class="search-input"
+            placeholder="Find team…"
+            list="team-datalist"
+            aria-label="Search team to pin"
+          >
+          <datalist id="team-datalist"></datalist>
+
+          <label class="toggle-inline" title="Show diagonal 65, 100, and 110 point pace lines">
+            <input type="checkbox" id="pace-lines-toggle">
+            <span>Pace guides</span>
+          </label>
+          <label class="toggle-inline" title="Dim non-matching teams instead of hiding them">
+            <input type="checkbox" id="dim-others-toggle">
+            <span>Keep others dimmed</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Player Filters -->
+      <div class="filters-row" id="player-filters-row" hidden>
+        <div class="filter-group" role="group" aria-label="Player stat race">
+          <span class="filter-label">Race</span>
+          <div class="chip-set" id="player-cat-filters">
+            <button type="button" class="chip active" data-cat="pts">Points</button>
+            <button type="button" class="chip" data-cat="g">Goals</button>
+            <button type="button" class="chip" data-cat="a">Assists</button>
+            <button type="button" class="chip" data-cat="pm">+/−</button>
+          </div>
+        </div>
+
+        <div class="filter-options">
+          <input
+            type="search"
+            id="player-search"
+            class="search-input"
+            placeholder="Find player…"
+            list="player-datalist"
+            aria-label="Search player to pin"
+          >
+          <datalist id="player-datalist"></datalist>
+
+          <label class="toggle-inline" title="Show all fetched top players instead of top 15 in category">
+            <input type="checkbox" id="player-all-toggle">
+            <span>Show all leaders</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Pinned Comparison Chips -->
+      <div class="pinned-bar" id="pinned-bar" hidden>
+        <span class="filter-label">Comparing</span>
+        <div class="pinned-chips" id="pinned-chips"></div>
+        <button type="button" class="btn-subtle" id="clear-pin-btn">
+          Clear all
+        </button>
+      </div>
+
+      <!-- Shared Playback Controls -->
+      <div class="playback-row">
+        <div class="playback-buttons">
+          <button type="button" class="ctrl-btn" id="step-back-btn" title="Step back (←)" aria-label="Step back">
+            ‹
+          </button>
+          <button type="button" class="ctrl-btn play-btn" id="play-btn" title="Play / Pause (Space)" aria-label="Play animation">
+            <span id="play-icon" aria-hidden="true">▶</span>
+            <span id="play-label">Play</span>
+          </button>
+          <button type="button" class="ctrl-btn" id="step-fwd-btn" title="Step forward (→)" aria-label="Step forward">
+            ›
+          </button>
+          <button type="button" class="ctrl-btn" id="reset-btn" title="Jump to latest" aria-label="Jump to latest">
+            ⇥
+          </button>
+        </div>
+
+        <div class="scrubber-wrap">
+          <div class="scrubber-meta">
+            <span class="scrubber-current" id="scrubber-current">GP 39</span>
+            <span class="scrubber-max" id="scrubber-max">/ 39</span>
+          </div>
+          <input
+            type="range"
+            id="scrubber"
+            min="0"
+            max="39"
+            step="1"
+            value="39"
+            aria-label="Season progression scrubber"
+          >
+        </div>
+
+        <div class="playback-modes">
+          <div class="segmented" role="group" aria-label="Animation axis mode">
+            <button type="button" class="seg-btn active" data-mode="gp">By Games</button>
+            <button type="button" class="seg-btn" data-mode="date">By Date</button>
+          </div>
+
+          <select id="speed-select" aria-label="Playback speed" title="Playback speed">
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+            <option value="4">4×</option>
+          </select>
+
+          <button type="button" class="ctrl-btn export-btn" id="export-png-btn" title="Download current chart as PNG">
+            Export PNG
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <main class="chart-card">
+      <div class="milestone-strip" id="milestone-strip" hidden></div>
+      <div class="chart-wrap" id="chart-wrap">
+        <svg id="chart-svg" role="img" aria-label="NHL 2026-27 interactive chart"></svg>
+        <div id="tooltip" class="tooltip" role="status" aria-live="polite" hidden></div>
+      </div>
+      <div class="chart-footer">
+        <span class="hint">
+          Hover to inspect · Click multiple lines/rows to compare · Space to play/pause · ←/→ to step · Esc to clear
+        </span>
+        <span class="hint" id="visible-count">Showing 32 teams</span>
+      </div>
+    </main>
+
+    <section class="standings-card" aria-label="Snapshot at current frame">
+      <div class="standings-header">
+        <h2 id="standings-title">Standings Snapshot</h2>
+        <span class="standings-sub" id="standings-sub">At GP 39</span>
+      </div>
+      <div class="standings-grid" id="standings-grid"></div>
+    </section>
+  </div>
+
+  <script src="data/nhl-2026-27.js"></script>
+  <script src="data/nhl-players-2026-27.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
